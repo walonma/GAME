@@ -1,9 +1,8 @@
 import { Server, Socket } from "socket.io";
 import { ClientAction } from "@mahjong/shared";
 import { RoomManager } from "../room/RoomManager";
-import { MahjongGame } from "../game/MahjongGame";
+import { MahjongGame, chooseBotAction } from "@mahjong/engine";
 import { Room } from "../room/Room";
-import { chooseBotAction } from "../game/Bot";
 
 interface SocketData {
   roomCode?: string;

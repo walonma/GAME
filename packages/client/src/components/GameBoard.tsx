@@ -12,11 +12,15 @@ import { clearSession } from "../storage";
 interface Props {
   view: GameStateView;
   onLeave: () => void;
+  /** Overrides the topbar's "離開" button label (e.g. "重新開局" for the offline solo build). */
+  leaveLabel?: string;
+  /** Overrides the topbar's "房間 X" label (e.g. for the offline solo build, which has no real room). */
+  topbarTitle?: string;
 }
 
 const POSITIONS: ("bottom" | "right" | "top" | "left")[] = ["bottom", "right", "top", "left"];
 
-export function GameBoard({ view, onLeave }: Props) {
+export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }: Props) {
   const mySeat = view.mySeat ?? 0;
   const canDiscard = view.myLegalActions.some((a) => a.type === "discard");
   const [showHelp, setShowHelp] = useState(false);
@@ -42,13 +46,13 @@ export function GameBoard({ view, onLeave }: Props) {
   return (
     <div className="screen game-screen">
       <div className="game-topbar">
-        <span>房間 {view.roomCode}</span>
+        <span>{topbarTitle ?? `房間 ${view.roomCode}`}</span>
         <span>牌堆剩餘 {view.wallRemaining}</span>
         <button className="btn btn-link" onClick={() => setShowHelp(true)}>
           說明
         </button>
         <button className="btn btn-link" onClick={leave}>
-          離開
+          {leaveLabel}
         </button>
       </div>
 

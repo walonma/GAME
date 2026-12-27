@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeTai, taiTotal, ScoringInput } from "../game/Scoring";
+import { computeTai, taiTotal, ScoringInput } from "../Scoring";
 import { hand, t } from "./testUtils";
 
 function baseInput(overrides: Partial<ScoringInput>): ScoringInput {

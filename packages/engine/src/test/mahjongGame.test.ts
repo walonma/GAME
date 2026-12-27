@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { MahjongGame } from "../game/MahjongGame";
-import { Wall } from "../game/Wall";
+import { MahjongGame } from "../MahjongGame";
+import { Wall } from "../Wall";
 import { hand, t } from "./testUtils";
 import { LegalAction } from "@mahjong/shared";
 

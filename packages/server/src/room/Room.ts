@@ -1,5 +1,5 @@
 import { GameStateView, PublicPlayerView, sortTiles, WIND_NAMES } from "@mahjong/shared";
-import { MahjongGame } from "../game/MahjongGame";
+import { MahjongGame } from "@mahjong/engine";
 
 export interface RoomPlayer {
   seat: number;

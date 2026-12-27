@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isWinningHand } from "../game/WinChecker";
+import { isWinningHand } from "../WinChecker";
 import { hand, t } from "./testUtils";
 import { Meld } from "@mahjong/shared";
 

@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@mahjong/shared": fileURLToPath(new URL("../shared/src/index.ts", import.meta.url)),
+      "@mahjong/engine": fileURLToPath(new URL("../engine/src/index.ts", import.meta.url)),
     },
   },
   server: {

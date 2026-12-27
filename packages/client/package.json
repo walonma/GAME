@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:solo": "tsc -p tsconfig.json --noEmit && vite build --config vite.solo.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mahjong/engine": "1.0.0",
     "@mahjong/shared": "1.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -19,6 +21,7 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "typescript": "^5.5.3",
-    "vite": "^5.3.3"
+    "vite": "^5.3.3",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

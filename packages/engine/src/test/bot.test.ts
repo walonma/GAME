@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { chooseBotAction } from "../game/Bot";
-import { MahjongGame } from "../game/MahjongGame";
+import { chooseBotAction } from "../Bot";
+import { MahjongGame } from "../MahjongGame";
 import { hand, t } from "./testUtils";
 
 function freshGame() {

@@ -156,7 +156,7 @@ This is a full **16-tile Taiwan Mahjong** engine, not a simplified variant:
 - Dealer continues (連莊) on a draw or a dealer win; otherwise the seat rotates.
 
 **Deliberately out of scope for this MVP** (the rule set is large; these are the corners
-cut to keep the engine maintainable — see `packages/server/src/game/Scoring.ts` for exactly
+cut to keep the engine maintainable — see `packages/engine/src/Scoring.ts` for exactly
 what's scored):
 
 - Less common/regional tai patterns (e.g. unique-wait bonuses, 全帶幺, seat/round-specific
@@ -166,16 +166,43 @@ what's scored):
   like.
 - No persistence/reconnaissance across server restarts, and no spectator mode.
 
+## Fully offline single-player HTML
+
+If you just want to play by yourself with no server, no network, and nothing to install,
+build `packages/client/dist-solo/solo.html`:
+
+```bash
+npm run build:solo
+```
+
+That produces **one self-contained `.html` file** (JS and CSS inlined, no other files or a
+running server needed) at `packages/client/dist-solo/solo.html`. Copy it to a phone (AirDrop,
+email attachment, a messaging app, a USB cable, whatever) and open it with any browser — it
+starts a game immediately: you vs. 3 computer players, using the exact same board UI and the
+exact same rules/scoring engine as the online version (packages/engine — see
+"Playing with fewer than 4 people" above for how the bot behaves). "重新開局" restarts a fresh
+game at any time. Because it's a single static file, it also works fine from a plain file
+server or dropped into any static hosting if you'd rather share a link than a file.
+
 ## Project layout
 
 ```
 packages/
-  shared/   tile model + client<->server protocol types (used by both server and client)
-  server/   Socket.IO server: room/session management + the Mahjong game engine
-    src/game/MahjongGame.ts   turn state machine (deal/draw/discard/chi/pon/kong/hu)
-    src/game/WinChecker.ts    hand-decomposition (is this 17-tile hand a valid win?)
-    src/game/Scoring.ts       tai (台) calculation
-    src/room/                 room codes, player tokens/reconnect, per-seat state broadcast
-    src/test/                 vitest unit + integration tests
+  shared/   tile model + client<->server protocol types (used by everything else)
+  engine/   the pure Mahjong game engine (no server/network dependencies)
+    src/MahjongGame.ts   turn state machine (deal/draw/discard/chi/pon/kong/hu)
+    src/WinChecker.ts    hand-decomposition (is this 17-tile hand a valid win?)
+    src/Scoring.ts       tai (台) calculation
+    src/Bot.ts           heuristic computer-player decisions
+    src/test/            vitest unit + integration tests
+  server/   Socket.IO server: room/session management, wraps @mahjong/engine for online play
+    src/room/   room codes, player tokens/reconnect, per-seat state broadcast
   client/   React board UI (Vite)
+    src/components/   shared board UI (used by both the online app and the offline solo build)
+    src/local/         the offline single-player build: a LocalGameRunner that drives
+                        @mahjong/engine directly in the browser (no socket.io), plus a tiny
+                        socket.emit(...) shim so the shared components don't need to know
+                        they're not talking to a server
+    vite.solo.config.ts   builds solo.html as one inlined file (see above)
 ```
+
