@@ -661,6 +661,49 @@ body {
   outline: 2px solid var(--accent);
 }
 
+.tile-recommended {
+  outline: 3px solid #4fc3f7;
+  box-shadow: 0 0 10px rgba(79, 195, 247, 0.8);
+  animation: teach-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes teach-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(79, 195, 247, 0.6);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(79, 195, 247, 1);
+  }
+}
+
+.teaching-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  background: rgba(79, 195, 247, 0.12);
+  border: 1px solid #4fc3f7;
+  border-radius: 8px;
+  padding: 5px 8px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.teaching-badge {
+  flex-shrink: 0;
+  background: #4fc3f7;
+  color: #06303f;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+}
+
+.teaching-text {
+  color: var(--text);
+}
+
 /* 萬: big red numeral + small black 萬 character, like real ivory tiles */
 .tile-man {
   display: flex;
@@ -867,6 +910,12 @@ body {
      whole line of height for phones with very little room to work with. */
   .hand-count {
     display: none;
+  }
+  .teaching-hint {
+    font-size: 0.68rem;
+    padding: 3px 6px;
+    max-height: 2.8em;
+    overflow-y: auto;
   }
   .table-wrap {
     margin: 3px 4px;

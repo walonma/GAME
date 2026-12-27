@@ -7,6 +7,8 @@ interface Props {
   selected?: boolean;
   small?: boolean;
   faceDown?: boolean;
+  /** Teaching-mode highlight: this is the discard the advisor recommends right now. */
+  recommended?: boolean;
 }
 
 // Traditional-tile-styled faces. Text (numerals/characters) uses plain CJK glyphs via CSS
@@ -51,14 +53,16 @@ function TileFace({ tile }: { tile: Tile }) {
   }
 }
 
-export function MahjongTile({ tile, onClick, selected, small, faceDown }: Props) {
+export function MahjongTile({ tile, onClick, selected, small, faceDown, recommended }: Props) {
   if (faceDown) {
     return <div className={`tile tile-back ${small ? "tile-small" : ""}`} />;
   }
   return (
     <button
       type="button"
-      className={`tile ${selected ? "tile-selected" : ""} ${small ? "tile-small" : ""} ${onClick ? "tile-clickable" : ""}`}
+      className={`tile ${selected ? "tile-selected" : ""} ${small ? "tile-small" : ""} ${onClick ? "tile-clickable" : ""} ${
+        recommended ? "tile-recommended" : ""
+      }`}
       onClick={onClick}
       disabled={!onClick}
     >

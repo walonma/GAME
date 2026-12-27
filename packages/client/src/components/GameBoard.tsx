@@ -1,4 +1,5 @@
-import { GameStateView } from "@mahjong/shared";
+import { GameStateView, Suit, isSameTileType, tileLabel } from "@mahjong/shared";
+import { suggestDiscard } from "@mahjong/engine";
 import { useEffect, useState } from "react";
 import { socket } from "../socket";
 import { PlayerPanel } from "./PlayerPanel";
@@ -7,7 +8,7 @@ import { ActionBar } from "./ActionBar";
 import { Countdown } from "./Countdown";
 import { HandResultModal } from "./HandResultModal";
 import { HelpModal } from "./HelpModal";
-import { clearSession } from "../storage";
+import { clearSession, loadTeachMode, saveTeachMode } from "../storage";
 
 interface Props {
   view: GameStateView;
@@ -38,13 +39,34 @@ function useFullscreenSupport() {
   return { supported, isFullscreen, toggle };
 }
 
+/** How many of this tile type aren't yet visible anywhere (own hand/melds, everyone else's
+ * melds+flowers, all discards) - a simple "how likely is it still out there" probability proxy. */
+function remainingCount(type: { suit: Suit; value: number }, view: GameStateView): number {
+  let seen = 0;
+  for (const t of view.myHand) if (isSameTileType(t, type)) seen++;
+  for (const p of view.players) {
+    for (const m of p.melds) for (const t of m.tiles) if (isSameTileType(t, type)) seen++;
+    for (const f of p.flowers) if (isSameTileType(f, type)) seen++;
+  }
+  for (const d of view.discards) if (isSameTileType(d.tile, type)) seen++;
+  return Math.max(0, 4 - seen);
+}
+
 export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }: Props) {
   const mySeat = view.mySeat ?? 0;
   const canDiscard = view.myLegalActions.some((a) => a.type === "discard");
   const [showHelp, setShowHelp] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [teachMode, setTeachMode] = useState(loadTeachMode);
   const fullscreen = useFullscreenSupport();
+
+  function toggleTeachMode() {
+    setTeachMode((v) => {
+      saveTeachMode(!v);
+      return !v;
+    });
+  }
 
   function seatAt(offset: number) {
     return (mySeat + offset) % 4;
@@ -68,6 +90,11 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
   }
 
   const lastDiscardIndex = view.discards.length - 1;
+  const myMelds = view.players.find((p) => p.seat === mySeat)?.melds ?? [];
+  const advice = teachMode && canDiscard ? suggestDiscard(view.myHand, myMelds) : null;
+  const adviceTiles = advice ? (advice.shantenAfter === 0 ? advice.waitingTiles : advice.ukeireTiles) : [];
+  const adviceWithCounts = adviceTiles.map((w) => ({ ...w, remaining: remainingCount(w, view) }));
+  const adviceTotalRemaining = adviceWithCounts.reduce((s, w) => s + w.remaining, 0);
 
   return (
     <div className="screen game-screen">
@@ -91,6 +118,15 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
                     {fullscreen.isFullscreen ? "離開全螢幕" : "進入全螢幕"}
                   </button>
                 )}
+                <button
+                  className="dropdown-item"
+                  onClick={() => {
+                    toggleTeachMode();
+                    setShowMenu(false);
+                  }}
+                >
+                  {teachMode ? "關閉邊打邊教 ✓" : "開啟邊打邊教"}
+                </button>
                 <button
                   className="dropdown-item"
                   onClick={() => {
@@ -169,10 +205,27 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
           isCurrentTurn={view.currentTurnSeat === mySeat}
           position="bottom"
         />
+        {advice && (
+          <div className="teaching-hint">
+            <span className="teaching-badge">教學</span>
+            <span className="teaching-text">
+              {advice.reason}
+              {adviceTotalRemaining > 0 &&
+                ` 目前牌堆與其他家手上估計還有：${adviceWithCounts
+                  .map((w) => `${tileLabel(w)} 剩${w.remaining}張`)
+                  .join("、")}。`}
+            </span>
+          </div>
+        )}
         <div className="hand-scroll">
           <div className="my-hand">
             {view.myHand.map((tile) => (
-              <MahjongTile key={tile.id} tile={tile} onClick={canDiscard ? () => discard(tile.id) : undefined} />
+              <MahjongTile
+                key={tile.id}
+                tile={tile}
+                onClick={canDiscard ? () => discard(tile.id) : undefined}
+                recommended={!!advice && tile.id === advice.tileId}
+              />
             ))}
           </div>
         </div>

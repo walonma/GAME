@@ -31,3 +31,11 @@ export function loadName(): string {
 export function saveName(name: string) {
   localStorage.setItem("mahjong-name", name);
 }
+
+export function loadTeachMode(): boolean {
+  return localStorage.getItem("mahjong-teach-mode") === "1";
+}
+
+export function saveTeachMode(enabled: boolean) {
+  localStorage.setItem("mahjong-teach-mode", enabled ? "1" : "0");
+}

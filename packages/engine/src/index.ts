@@ -14,3 +14,6 @@ export { computeTai, taiTotal, pointsForTai, MIN_TAI_TO_WIN, POINTS_PER_TAI } fr
 export type { ScoringInput, TaiEntry } from "./Scoring";
 
 export { chooseBotAction } from "./Bot";
+
+export { calculateShanten, suggestDiscard } from "./Advisor";
+export type { DiscardAdvice } from "./Advisor";
