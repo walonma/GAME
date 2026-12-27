@@ -776,8 +776,10 @@ body {
   }
 }
 
-/* Short landscape phones (held sideways) - the dimension that's tight is height, not width */
-@media (max-height: 430px) {
+/* Short landscape phones (held sideways) - the dimension that's tight is height, not width.
+   Phone landscape height (with browser chrome eating into it) is commonly ~300-420px;
+   tablets in landscape are comfortably 600px+, so 500px safely separates the two. */
+@media (max-height: 500px) {
   .tile {
     width: 32px;
     height: 44px;
@@ -789,16 +791,44 @@ body {
     font-size: 1.05rem;
   }
   .tile-small {
-    width: 22px;
-    height: 30px;
+    width: 20px;
+    height: 27px;
   }
   .zone-left,
   .zone-right {
-    width: 104px;
+    width: 94px;
   }
   .player-panel {
+    font-size: 0.68rem;
+    padding: 3px 5px;
+  }
+  .player-header {
+    gap: 4px;
+  }
+  .flower-row,
+  .meld-row {
+    margin-top: 2px;
+    gap: 2px;
+  }
+  /* The exact opponent hand count is non-essential info; drop it first to free up a
+     whole line of height for phones with very little room to work with. */
+  .hand-count {
+    display: none;
+  }
+  .table-wrap {
+    margin: 3px 4px;
+    padding: 4px;
+  }
+  .table-felt {
+    gap: 4px;
+    padding: 4px;
+  }
+  .zone-center-col {
+    gap: 2px;
+  }
+  .turn-indicator {
     font-size: 0.7rem;
-    padding: 4px 6px;
+    gap: 4px;
   }
   .claim-btn {
     width: 46px;
@@ -808,6 +838,10 @@ body {
   .game-topbar {
     padding: 3px 8px;
     font-size: 0.75rem;
+  }
+  .me-panel {
+    padding: 3px 8px 5px;
+    gap: 2px;
   }
   .modal-card {
     max-height: 96vh;
