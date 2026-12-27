@@ -7,7 +7,7 @@ export type { ServerPlayer } from "./MahjongGame";
 
 export { Wall } from "./Wall";
 
-export { isWinningHand, decomposeWinningHand } from "./WinChecker";
+export { isWinningHand, decomposeWinningHand, getWaitingTiles } from "./WinChecker";
 export type { DecomposedHand } from "./WinChecker";
 
 export { computeTai, taiTotal, pointsForTai, MIN_TAI_TO_WIN, POINTS_PER_TAI } from "./Scoring";

@@ -159,3 +159,29 @@ function decomposeCollect(counts: CountMap, setsNeeded: number, out: DecomposedH
 
   return false;
 }
+
+const ALL_TILE_TYPES: { suit: Suit; value: number }[] = [
+  ...(["man", "pin", "sou"] as const).flatMap((suit) => Array.from({ length: 9 }, (_, i) => ({ suit, value: i + 1 }))),
+  ...Array.from({ length: 4 }, (_, i) => ({ suit: "wind" as const, value: i + 1 })),
+  ...Array.from({ length: 3 }, (_, i) => ({ suit: "dragon" as const, value: i + 1 })),
+];
+
+/**
+ * Given a hand exactly one tile short of winning (concealed tiles + melds), returns every
+ * distinct tile type that would complete it. Used for 獨聽 (unique wait): if this returns
+ * exactly one tile type, the hand is waiting on a single tile. A hand "waiting" on what
+ * looks like one tile but is actually fed by two (e.g. a 1+3+3+3 shape waiting on both the
+ * pair-completer and the run-completer) is correctly excluded, since both tiles are tried.
+ */
+export function getWaitingTiles(concealedTiles: Tile[], melds: Meld[]): { suit: Suit; value: number }[] {
+  const setsNeeded = 5 - melds.length;
+  if (setsNeeded < 0) return [];
+  if (concealedTiles.length !== setsNeeded * 3 + 1) return [];
+
+  const waits: { suit: Suit; value: number }[] = [];
+  for (const candidate of ALL_TILE_TYPES) {
+    const trial = [...concealedTiles, { id: "wait-probe", suit: candidate.suit, value: candidate.value }];
+    if (isWinningHand(trial, melds)) waits.push(candidate);
+  }
+  return waits;
+}

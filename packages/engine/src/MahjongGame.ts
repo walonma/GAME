@@ -11,8 +11,8 @@ import {
   tileLabel,
 } from "@mahjong/shared";
 import { Wall } from "./Wall";
-import { isWinningHand } from "./WinChecker";
-import { computeTai, taiTotal, pointsForTai, MIN_TAI_TO_WIN, ScoringInput } from "./Scoring";
+import { isWinningHand, getWaitingTiles } from "./WinChecker";
+import { computeTai, taiTotal, pointsForTai, dealerBonusTai, MIN_TAI_TO_WIN, ScoringInput } from "./Scoring";
 
 export interface ServerPlayer {
   seat: number;
@@ -24,12 +24,20 @@ export interface ServerPlayer {
 }
 
 type TurnState = "awaiting-discard" | "awaiting-claims" | "awaiting-robbing" | "hand-over";
+/** What triggered the most recent draw - used to decide 槓上開花 eligibility (exposed kong never qualifies). */
+type DrawTrigger = "front" | "kong-concealed" | "kong-added" | "kong-exposed";
 
 const CLAIM_WINDOW_MS = 12000;
 const ROB_WINDOW_MS = 8000;
 
 function nextSeat(s: number): number {
   return (s + 1) % 4;
+}
+
+function removeOneInstance(tiles: Tile[], target: Tile): Tile[] {
+  const idx = tiles.findIndex((t) => t.id === target.id);
+  if (idx < 0) return tiles;
+  return [...tiles.slice(0, idx), ...tiles.slice(idx + 1)];
 }
 
 export class MahjongGame {
@@ -39,6 +47,8 @@ export class MahjongGame {
   dealerSeat = 0;
   roundWind = 1;
   handNumber = 1;
+  /** Consecutive hands the current dealer has already defended (0 on their first hand as dealer). */
+  dealerStreak = 0;
   currentTurnSeat: number | null = null;
   turnState: TurnState = "hand-over";
   phase: "playing" | "hand-end" = "hand-end";
@@ -48,7 +58,9 @@ export class MahjongGame {
   private pendingDiscard?: { tile: Tile; fromSeat: number };
   private pendingClaimOptions: Map<number, LegalAction[]> = new Map();
   private respondedClaims: Map<number, ClientAction> = new Map();
-  private lastDrawWasKongReplacement = false;
+  private lastDrawTrigger: DrawTrigger = "front";
+  private lastDrawHadFlowerLoop = false;
+  private lastDrawnTile?: Tile;
   private claimDeadline?: number;
   private onClaimWindowOpen?: (ms: number) => void;
   private robAddedTile?: Tile;
@@ -89,7 +101,9 @@ export class MahjongGame {
     this.pendingDiscard = undefined;
     this.pendingClaimOptions = new Map();
     this.respondedClaims = new Map();
-    this.lastDrawWasKongReplacement = false;
+    this.lastDrawTrigger = "front";
+    this.lastDrawHadFlowerLoop = false;
+    this.lastDrawnTile = undefined;
     this.claimDeadline = undefined;
     if (opts?.dealerSeat !== undefined) this.dealerSeat = opts.dealerSeat;
     if (opts?.roundWind !== undefined) this.roundWind = opts.roundWind;
@@ -116,7 +130,7 @@ export class MahjongGame {
     this.phase = "playing";
     this.currentTurnSeat = this.dealerSeat;
     this.turnState = "awaiting-discard";
-    this.drawForCurrentPlayer();
+    this.drawForCurrentPlayer("front");
   }
 
   private replaceFlowersInHand(p: ServerPlayer) {
@@ -137,11 +151,14 @@ export class MahjongGame {
   }
 
   /** Draws for the current player, looping through any flowers. Returns the final non-flower tile (or null on wall exhaustion). */
-  private drawForCurrentPlayer(fromReplacement = false): Tile | null {
+  private drawForCurrentPlayer(trigger: DrawTrigger): Tile | null {
     const p = this.players[this.currentTurnSeat!];
-    let tile = fromReplacement ? this.wall.drawReplacement() : this.wall.drawFromFront();
+    const isReplacement = trigger !== "front";
+    let tile = isReplacement ? this.wall.drawReplacement() : this.wall.drawFromFront();
+    let flowerLoop = false;
     while (tile && tile.suit === "flower") {
       p.flowers.push(tile);
+      flowerLoop = true;
       tile = this.wall.drawReplacement();
     }
     if (!tile) {
@@ -150,7 +167,9 @@ export class MahjongGame {
     }
     p.hand.push(tile);
     p.hand = sortTiles(p.hand);
-    this.lastDrawWasKongReplacement = fromReplacement;
+    this.lastDrawTrigger = trigger;
+    this.lastDrawHadFlowerLoop = flowerLoop;
+    this.lastDrawnTile = tile;
     return tile;
   }
 
@@ -187,8 +206,8 @@ export class MahjongGame {
     const p = this.players[seat];
     const actions: LegalAction[] = [{ type: "discard" }];
 
-    if (isWinningHand(p.hand, p.melds)) {
-      const tai = this.scoreForWinner(seat, p.hand[p.hand.length - 1] ?? p.hand[0], true).total;
+    if (isWinningHand(p.hand, p.melds) && this.lastDrawnTile) {
+      const tai = this.scoreForWinner(seat, this.lastDrawnTile, true).total;
       if (tai >= MIN_TAI_TO_WIN) actions.push({ type: "hu", kind: "self" });
     }
 
@@ -213,7 +232,11 @@ export class MahjongGame {
 
     const matching = p.hand.filter((t) => isSameTileType(t, discard));
     if (matching.length >= 2) actions.push({ type: "pon", groups: [matching.slice(0, 2).map((t) => t.id)] });
-    if (matching.length >= 3) actions.push({ type: "kong", kind: "exposed", groups: [matching.slice(0, 3).map((t) => t.id)] });
+    // Taiwan mahjong forbids exposed-konging your 上家's (the discarder immediately before you
+    // in turn order) discard - that seat may only chi/pon/hu it, not kong it.
+    if (matching.length >= 3 && seat !== nextSeat(discarderSeat)) {
+      actions.push({ type: "kong", kind: "exposed", groups: [matching.slice(0, 3).map((t) => t.id)] });
+    }
 
     if (seat === nextSeat(discarderSeat) && (discard.suit === "man" || discard.suit === "pin" || discard.suit === "sou")) {
       const byValue = (v: number) => p.hand.find((t) => t.suit === discard.suit && t.value === v);
@@ -276,8 +299,8 @@ export class MahjongGame {
 
   private doSelfHu(seat: number) {
     const p = this.players[seat];
-    const winTile = p.hand[p.hand.length - 1];
-    if (!isWinningHand(p.hand, p.melds)) throw new Error("目前手牌尚未胡牌");
+    if (!isWinningHand(p.hand, p.melds) || !this.lastDrawnTile) throw new Error("目前手牌尚未胡牌");
+    const winTile = this.lastDrawnTile;
     const { total } = this.scoreForWinner(seat, winTile, true);
     if (total < MIN_TAI_TO_WIN) throw new Error("台數不足，尚不能胡牌");
     this.finishHand(
@@ -305,7 +328,7 @@ export class MahjongGame {
       p.hand = p.hand.filter((t) => !tileIds.includes(t.id));
       p.melds.push({ type: "kong-concealed", tiles });
       this.pushLog(`${p.name} 暗槓 ${tileLabel(tiles[0])}`);
-      this.drawForCurrentPlayer(true);
+      this.drawForCurrentPlayer("kong-concealed");
       return;
     }
     if (tileIds.length === 1) {
@@ -362,7 +385,7 @@ export class MahjongGame {
     if (this.pendingClaimOptions.size === 0) {
       // Nobody can rob the kong; complete it normally.
       this.currentTurnSeat = kongSeat;
-      this.drawForCurrentPlayer(true);
+      this.drawForCurrentPlayer("kong-added");
       this.turnState = "awaiting-discard";
       return;
     }
@@ -399,7 +422,7 @@ export class MahjongGame {
         return;
       }
       this.currentTurnSeat = kongSeat;
-      this.drawForCurrentPlayer(true);
+      this.drawForCurrentPlayer("kong-added");
       this.turnState = "awaiting-discard";
       return;
     }
@@ -426,7 +449,7 @@ export class MahjongGame {
       this.discardPile[this.discardPile.length - 1].claimedBySeat = kongSeat;
       this.pushLog(`${p.name} 槓 ${tileLabel(discard.tile)}`);
       this.currentTurnSeat = kongSeat;
-      this.drawForCurrentPlayer(true);
+      this.drawForCurrentPlayer("kong-exposed");
       this.turnState = "awaiting-discard";
       return;
     }
@@ -442,7 +465,7 @@ export class MahjongGame {
       this.pushLog(`${p.name} 碰 ${tileLabel(discard.tile)}`);
       this.currentTurnSeat = ponSeat;
       this.turnState = "awaiting-discard";
-      this.lastDrawWasKongReplacement = false;
+      this.lastDrawnTile = undefined;
       return;
     }
 
@@ -458,7 +481,7 @@ export class MahjongGame {
       this.pushLog(`${p.name} 吃 ${tileLabel(discard.tile)}`);
       this.currentTurnSeat = chiSeat;
       this.turnState = "awaiting-discard";
-      this.lastDrawWasKongReplacement = false;
+      this.lastDrawnTile = undefined;
       return;
     }
 
@@ -473,12 +496,32 @@ export class MahjongGame {
     const discarderSeat = this.pendingDiscard?.fromSeat ?? this.currentTurnSeat!;
     this.currentTurnSeat = nextSeat(discarderSeat);
     this.turnState = "awaiting-discard";
-    this.drawForCurrentPlayer(false);
+    this.drawForCurrentPlayer("front");
   }
 
   // ---------------------------------------------------------------------
   // Scoring / hand end
   // ---------------------------------------------------------------------
+
+  /** Detects the first-turn special hands (天胡/地胡/人胡), which all require no melds anywhere yet. */
+  private detectFirstTurnWin(seat: number, selfDrawn: boolean): { heavenly: boolean; earthly: boolean; human: boolean } {
+    const none = { heavenly: false, earthly: false, human: false };
+    if (this.players.some((p) => p.melds.length > 0)) return none;
+
+    if (selfDrawn && seat === this.dealerSeat && this.discardPile.length === 0) {
+      return { heavenly: true, earthly: false, human: false };
+    }
+    if (selfDrawn && seat !== this.dealerSeat) {
+      const seatOffset = (seat - this.dealerSeat + 4) % 4;
+      if (this.discardPile.length === seatOffset) {
+        return { heavenly: false, earthly: true, human: false };
+      }
+    }
+    if (!selfDrawn && this.discardPile.length === 1 && this.discardPile[0].fromSeat === this.dealerSeat) {
+      return { heavenly: false, earthly: false, human: true };
+    }
+    return none;
+  }
 
   private scoreForWinner(
     seat: number,
@@ -488,17 +531,32 @@ export class MahjongGame {
   ): { entries: ReturnType<typeof computeTai>; total: number } {
     const p = this.players[seat];
     const concealedTiles = selfDrawn ? p.hand : [...p.hand, winTile];
+    const preWinHand = selfDrawn ? removeOneInstance(p.hand, winTile) : p.hand;
+    const waits = getWaitingTiles(preWinHand, p.melds);
+    const firstTurn = this.detectFirstTurnWin(seat, selfDrawn);
+    const eligibleForKongBonus =
+      selfDrawn &&
+      (this.lastDrawTrigger === "kong-concealed" ||
+        this.lastDrawTrigger === "kong-added" ||
+        (this.lastDrawTrigger === "front" && this.lastDrawHadFlowerLoop));
+
     const input: ScoringInput = {
       seat,
       dealerSeat: this.dealerSeat,
+      roundWind: this.roundWind,
+      dealerStreak: this.dealerStreak,
       concealedTiles,
       melds: p.melds,
       winningTile: winTile,
       selfDrawn,
       flowers: p.flowers,
-      wonOnKongReplacement: selfDrawn && this.lastDrawWasKongReplacement,
+      isUniqueWait: waits.length === 1,
+      wonOnKongReplacement: eligibleForKongBonus,
       wonOnLastTile: this.wall.isEmpty(),
       wonByRobbingKong: extra?.wonByRobbingKong ?? false,
+      wonAsHeavenlyHand: firstTurn.heavenly,
+      wonAsEarthlyHand: firstTurn.earthly,
+      wonAsHumanHand: firstTurn.human,
     };
     const entries = computeTai(input);
     return { entries, total: taiTotal(entries) };
@@ -515,18 +573,24 @@ export class MahjongGame {
       const { entries, total } = this.scoreForWinner(w.seat, w.winTile, w.selfDrawn, {
         wonByRobbingKong: w.wonByRobbingKong,
       });
-      const isDealer = w.seat === this.dealerSeat;
-      const multiplier = isDealer ? 2 : 1;
-      const unit = pointsForTai(total) * multiplier;
+      const winnerIsDealer = w.seat === this.dealerSeat;
+      const bonus = dealerBonusTai(this.dealerStreak);
+      const baseAmount = pointsForTai(total);
+      // A payer who is themselves the dealer (while the winner isn't) pays an extra
+      // dealer-bonus amount, on top of the winner's own tai - not shown in the winner's
+      // tai breakdown since it isn't about their hand, just reflected in the final points.
+      const amountForPayer = (payerSeat: number): number =>
+        !winnerIsDealer && payerSeat === this.dealerSeat ? pointsForTai(total + bonus) : baseAmount;
 
       if (w.selfDrawn) {
         for (const other of this.players) {
           if (other.seat === w.seat) continue;
-          pointsDelta[other.seat] -= unit;
-          pointsDelta[w.seat] += unit;
+          const amount = amountForPayer(other.seat);
+          pointsDelta[other.seat] -= amount;
+          pointsDelta[w.seat] += amount;
         }
       } else if (loserSeat !== undefined) {
-        const amount = unit * 2;
+        const amount = amountForPayer(loserSeat);
         pointsDelta[loserSeat] -= amount;
         pointsDelta[w.seat] += amount;
       }
@@ -575,8 +639,13 @@ export class MahjongGame {
   advanceToNextHand() {
     const result = this.handResult;
     let nextDealer = this.dealerSeat;
-    let nextHandNumber = this.handNumber + 1;
-    if (!result?.dealerContinues) nextDealer = nextSeat(this.dealerSeat);
+    const nextHandNumber = this.handNumber + 1;
+    if (result?.dealerContinues) {
+      this.dealerStreak += 1;
+    } else {
+      nextDealer = nextSeat(this.dealerSeat);
+      this.dealerStreak = 0;
+    }
     this.startHand({ dealerSeat: nextDealer, handNumber: nextHandNumber });
   }
 

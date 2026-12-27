@@ -10,6 +10,17 @@ function freshGame() {
   return g;
 }
 
+/**
+ * Several tests overwrite a player's hand directly to simulate "this hand is already a
+ * winner" without going through the normal draw flow. That leaves a couple of private,
+ * per-turn tracking fields (used for 槓上開花 and the 獨聽 wait calculation) still set from
+ * whatever the real random deal actually did - reset them so the test is deterministic.
+ */
+function clearTransientDrawState(g: MahjongGame) {
+  (g as unknown as { lastDrawHadFlowerLoop: boolean }).lastDrawHadFlowerLoop = false;
+  (g as unknown as { lastDrawTrigger: string }).lastDrawTrigger = "front";
+}
+
 describe("MahjongGame turn flow", () => {
   it("deals 16 tiles to each player and draws a 17th for the dealer", () => {
     const g = freshGame();
@@ -66,6 +77,19 @@ describe("MahjongGame turn flow", () => {
     expect(g.players[1].melds[0].tiles.map((x) => x.value).sort()).toEqual([4, 5, 6]);
   });
 
+  it("the next seat (上家 relationship) may not exposed-kong a discard, even with 3 matching tiles", () => {
+    const g = freshGame();
+    g.players[0].hand = [t("pin", 7), ...hand("1m1m1m 2m2m2m 3m3m3m 4m4m4m")];
+    g.players[1].hand = [...hand("7p7p7p"), ...hand("9s9s9s 8s8s8s")]; // nextSeat(0) - barred from konging
+    g.players[2].hand = [...hand("7p7p7p"), ...hand("9s9s9s 8s8s8s")]; // not nextSeat(0) - allowed
+    g.players[3].hand = [];
+
+    g.handleAction(0, { type: "discard", tileId: g.players[0].hand[0].id });
+
+    expect(g.getLegalActionsFor(1).some((a) => a.type === "kong")).toBe(false);
+    expect(g.getLegalActionsFor(2).some((a) => a.type === "kong")).toBe(true);
+  });
+
   it("concealed kong draws a replacement tile and keeps the same player's turn", () => {
     const g = freshGame();
     g.players[0].hand = [...hand("3s3s3s3s"), ...hand("1m1m1m 2m2m2m 3m3m3m 4m4m4m")];
@@ -85,6 +109,10 @@ describe("MahjongGame turn flow", () => {
     const g = freshGame();
     g.players[0].hand = hand("1m2m3m 4m5m6m 7m8m9m 1p2p3p 4p5p6p 9p9p");
     g.players[0].flowers = []; // the real (random) deal may have dealt flowers; keep this test deterministic
+    clearTransientDrawState(g);
+    // Seed a prior discard so this isn't literally the dealer's first decision of the hand
+    // (which would otherwise correctly trigger the separate 天胡 special hand instead).
+    g.discardPile.push({ tile: t("pin", 9), fromSeat: 1 });
     expect(g.players[0].hand.length).toBe(17);
 
     g.handleAction(0, { type: "hu" });
@@ -95,12 +123,29 @@ describe("MahjongGame turn flow", () => {
     const winner = g.handResult!.winners[0];
     expect(winner.seat).toBe(0);
     expect(winner.selfDrawn).toBe(true);
-    // 門清(1) + 平胡(2) + 自摸(1) + 莊家(1) = 5 tai, dealer self-draw => 5*100*2 = 1000 per opponent
-    expect(winner.taiCount).toBe(5);
-    expect(g.players[0].score).toBe(3000);
-    expect(g.players[1].score).toBe(-1000);
-    expect(g.players[2].score).toBe(-1000);
-    expect(g.players[3].score).toBe(-1000);
+    // 門清(1) + 自摸(1) + 不求人(1) + 莊家(1) = 4 tai (平胡 excludes self-draw under the
+    // reconciled rules); dealer self-draw => each opponent pays 100 + 20*4 = 180.
+    expect(winner.taiCount).toBe(4);
+    expect(g.players[0].score).toBe(180 * 3);
+    expect(g.players[1].score).toBe(-180);
+    expect(g.players[2].score).toBe(-180);
+    expect(g.players[3].score).toBe(-180);
+  });
+
+  it("天胡: the dealer's own initial hand already winning (before any discard) scores 24 extra tai", () => {
+    const g = freshGame();
+    g.players[0].hand = hand("1m2m3m 4m5m6m 7m8m9m 1p2p3p 4p5p6p 9p9p");
+    g.players[0].flowers = [];
+    clearTransientDrawState(g);
+    expect(g.discardPile.length).toBe(0);
+
+    g.handleAction(0, { type: "hu" });
+
+    const winner = g.handResult!.winners[0];
+    // 門清(1) + 自摸(1) + 不求人(1) + 天胡(24) + 莊家(1) = 28
+    expect(winner.taiCount).toBe(28);
+    const names = winner.taiBreakdown.map((e) => e.name);
+    expect(names).toContain("天胡");
   });
 
   it("rejects a self-draw hu declaration when the hand is not actually complete", () => {
@@ -141,6 +186,8 @@ describe("MahjongGame turn flow", () => {
 
     // Now simulate seat 1 (non-dealer) winning by self-draw; dealer should rotate to seat 1.
     g.players[1].hand = hand("1m2m3m 4m5m6m 7m8m9m 1p2p3p 4p5p6p 9p9p");
+    g.players[1].flowers = [];
+    clearTransientDrawState(g);
     g.currentTurnSeat = 1;
     g.turnState = "awaiting-discard";
     g.handleAction(1, { type: "hu" });

@@ -146,21 +146,33 @@ This is a full **16-tile Taiwan Mahjong** engine, not a simplified variant:
   dealt per player, dealer draws the 17th to start.
 - Automatic flower replacement (both at deal time and on every draw).
 - Chi (only from the previous player in turn order), Pon, Kong (concealed 暗槓, exposed
-  大明槓, and added 加槓 with a proper 搶槓 robbing window), and Hu, with server-side
-  priority resolution (Hu beats Kong/Pon beats Chi) and support for multiple simultaneous
-  winners off one discard (一炮多響).
+  大明槓 — which may not be claimed from your own 上家's discard, only 碰/吃/胡 can — and
+  added 加槓 with a proper 搶槓 robbing window), and Hu, with server-side priority
+  resolution (Hu beats Kong/Pon beats Chi) and support for multiple simultaneous winners
+  off one discard (一炮多響).
 - A hand must clear at least 1 tai to be declared (無台不能胡), matching common table rules.
-- Tai (台) scoring covers the common/major patterns: 門清, 自摸, 平胡, 碰碰胡, 三暗刻/四暗刻/
-  五暗刻, 混一色/清一色/字一色, 小三元/大三元, 小四喜/大四喜, 全求人, 槓上開花, 海底撈月,
-  搶槓, 莊家, and 花牌 (1 tai per flower tile held).
+- Scoring follows a 底 + 台分×台數 formula (100 + 20 per tai by default); the dealer's bonus
+  is itself a tai (莊家, scaling with 連莊 as 2n+1) rather than a flat point multiplier, and
+  it's charged per-party — a non-dealer who happens to be paying a dealer-winner, or who is
+  themselves the dealer paying into someone else's win, pays the dealer-adjusted amount
+  either way.
+- Tai (台) patterns scored: 門清, 自摸, 不求人, 平胡, 碰碰胡, 獨聽 (unique-wait detection,
+  including shapes that only look single-wait), 三暗刻/四暗刻/五暗刻, 混一色/清一色/字一色,
+  三元刻/小三元/大三元, 門風刻/圈風刻/小四喜/大四喜, 全求人/半求人, 槓上開花 (flower/暗槓/加槓
+  replacements only, not 明槓), 海底撈月/河底撈魚, 搶槓, 天胡/地胡/人胡 (first-turn special
+  hands), 莊家, and 正花/花槓 (only seat-matching flowers count, plus a bonus for collecting
+  a complete set).
 - Dealer continues (連莊) on a draw or a dealer win; otherwise the seat rotates.
 
 **Deliberately out of scope for this MVP** (the rule set is large; these are the corners
 cut to keep the engine maintainable — see `packages/engine/src/Scoring.ts` for exactly
 what's scored):
 
-- Less common/regional tai patterns (e.g. unique-wait bonuses, 全帶幺, seat/round-specific
-  flower bonuses, 七對 as a special hand) are not scored.
+- 天聽/地聽/Migi (declaring readiness early in the hand, with a no-pass/no-change
+  commitment afterward) isn't implemented — it needs new player-facing declare-and-enforce
+  mechanics, not just a scoring tweak.
+- 七搶一/八仙過海 (collecting 7 or 8 of the 8 flower tiles triggers an automatic win) isn't
+  implemented — it would need the draw loop to support a mid-draw automatic win trigger.
 - No multi-round (東/南/西/北 風) progression — every hand is played as East round; the
   session just keeps rotating the dealer and tallying score across as many hands as you
   like.
