@@ -3,6 +3,7 @@
   --bg: #0d2418;
   --felt: #0f3d26;
   --felt-light: #145235;
+  --felt-deep: #0a2a1a;
   --panel: #133527;
   --panel-border: #235c3d;
   --text: #eef7f0;
@@ -10,6 +11,9 @@
   --accent: #e0b64a;
   --danger: #d9584f;
   --good: #5fbf7b;
+  --wood-light: #8a5a33;
+  --wood-mid: #6b4423;
+  --wood-dark: #3b2415;
 }
 
 * {
@@ -234,83 +238,152 @@ body {
   justify-content: center;
 }
 
-/* ---------------- Game board ---------------- */
+/* ---------------- Game board (landscape) ---------------- */
 
 .game-screen {
-  padding: 8px;
+  padding: 0;
   width: 100%;
-  max-width: 900px;
-  margin: 0 auto;
-  gap: 8px;
+  height: 100dvh;
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  position: relative;
+  overflow: hidden;
 }
 
 .game-topbar {
+  position: relative;
   display: flex;
   justify-content: space-between;
-  width: 100%;
   align-items: center;
-  padding: 4px 8px;
-  font-size: 0.9rem;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  background: linear-gradient(180deg, #16321f, #0f2417);
+  border-bottom: 1px solid var(--wood-dark);
+}
+
+.log-drawer {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: rgba(8, 20, 13, 0.96);
+  border-bottom: 2px solid var(--wood-mid);
+  max-height: 40vh;
+  overflow-y: auto;
+  z-index: 25;
+  padding: 6px 10px;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+.log-line {
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.8rem;
   color: var(--text-dim);
 }
 
-.table-grid {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  grid-template-rows: auto auto;
+/* Wood-rail frame around the felt table */
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  margin: 6px 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #a9733f 0%, var(--wood-light) 18%, var(--wood-dark) 55%, var(--wood-mid) 100%);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.15),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35);
+  position: relative;
+}
+
+.table-felt {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.08), transparent 65%),
+    repeating-radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, var(--felt-light) 0%, var(--felt-deep) 100%);
+  box-shadow: inset 0 0 44px rgba(0, 0, 0, 0.6), inset 0 0 2px rgba(0, 0, 0, 0.8);
+}
+
+.zone-left,
+.zone-right {
+  width: 128px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.zone-center-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  width: 100%;
-  background: var(--felt);
-  border-radius: 14px;
-  padding: 10px;
-  min-height: 260px;
 }
 
 .zone-top {
-  grid-column: 2;
-  grid-row: 1;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
 }
-.zone-left {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-}
-.zone-right {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-}
+
 .zone-center {
-  grid-column: 2;
-  grid-row: 2;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 6px;
+  overflow-y: auto;
 }
 
 .player-panel {
-  background: var(--panel);
+  background: rgba(19, 53, 39, 0.9);
   border: 1px solid var(--panel-border);
   border-radius: 10px;
   padding: 6px 8px;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  width: 100%;
 }
 
 .panel-active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(224, 182, 74, 0.35);
+  box-shadow: 0 0 0 2px rgba(224, 182, 74, 0.4), 0 2px 10px rgba(224, 182, 74, 0.25);
 }
 
 .player-header {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* The left/right rail columns are narrow - let the name take its own line instead of truncating. */
+.panel-left .player-name,
+.panel-right .player-name {
+  flex-basis: 100%;
+  white-space: normal;
 }
 
 .conn-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 .conn-on {
   background: var(--good);
@@ -322,6 +395,10 @@ body {
 .player-name {
   font-weight: 600;
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dealer-badge {
@@ -338,7 +415,6 @@ body {
 
 .flower-row,
 .meld-row,
-.discard-row,
 .my-hand {
   display: flex;
   flex-wrap: wrap;
@@ -363,6 +439,8 @@ body {
   align-items: center;
   gap: 8px;
   font-weight: 600;
+  font-size: 0.85rem;
+  flex-shrink: 0;
 }
 
 .countdown {
@@ -370,47 +448,122 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.last-discard {
+/* Central discard pond: every discard pools here, tagged by seat, latest one highlighted */
+.discard-pond {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  align-content: flex-start;
+  width: 100%;
+}
+
+.pond-tile {
+  position: relative;
+}
+
+.pond-seat-tag {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #2b1c00;
+  font-size: 0.55rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--text-dim);
-  font-size: 0.85rem;
+  justify-content: center;
+  line-height: 1;
+  z-index: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.pond-tile.is-latest .tile {
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 10px rgba(224, 182, 74, 0.7);
 }
 
 .me-panel {
-  background: var(--felt);
-  border-radius: 14px;
-  padding: 10px;
-  width: 100%;
+  position: relative;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #123a26, #0d2e1c);
+  border-top: 2px solid var(--wood-dark);
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hand-scroll {
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
 .my-hand {
   gap: 4px;
-  margin-top: 8px;
+  margin-top: 4px;
+  flex-wrap: nowrap;
 }
 
-.action-bar {
+/* Floating claim popup - pops up directly above the hand/info area */
+.claim-popup {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin-bottom: 8px;
   display: flex;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(8, 20, 13, 0.94);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  z-index: 20;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  justify-content: center;
+  max-width: 92vw;
 }
 
-.log-panel {
-  width: 100%;
-  background: var(--panel);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-size: 0.8rem;
-  color: var(--text-dim);
-  max-height: 120px;
-  overflow-y: auto;
+.claim-btn {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  border: 2px solid #f3d998;
+  background: radial-gradient(circle at 30% 30%, #ffe9b0, #e0b64a 65%, #a97d2e);
+  color: #2b1c00;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  line-height: 1.1;
 }
 
-.log-line {
-  padding: 2px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+.claim-btn.claim-hu {
+  background: radial-gradient(circle at 30% 30%, #ff9d8a, #d9584f 65%, #8a2e28);
+  border-color: #ffb3a3;
+  color: #fff;
+}
+
+.claim-btn.claim-cancel {
+  background: radial-gradient(circle at 30% 30%, #d8d8d8, #8a8a8a 65%, #4a4a4a);
+  border-color: #cfcfcf;
+  color: #fff;
+}
+
+.claim-btn-sub {
+  font-size: 0.6rem;
+  font-weight: 500;
+  opacity: 0.85;
+  margin-top: 1px;
 }
 
 /* ---------------- Tiles ---------------- */
@@ -548,7 +701,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 10;
+  z-index: 30;
 }
 
 .modal-card {
@@ -620,6 +773,45 @@ body {
   }
   .tile-honor {
     font-size: 1.2rem;
+  }
+}
+
+/* Short landscape phones (held sideways) - the dimension that's tight is height, not width */
+@media (max-height: 430px) {
+  .tile {
+    width: 32px;
+    height: 44px;
+  }
+  .tile-man-num {
+    font-size: 1rem;
+  }
+  .tile-honor {
+    font-size: 1.05rem;
+  }
+  .tile-small {
+    width: 22px;
+    height: 30px;
+  }
+  .zone-left,
+  .zone-right {
+    width: 104px;
+  }
+  .player-panel {
+    font-size: 0.7rem;
+    padding: 4px 6px;
+  }
+  .claim-btn {
+    width: 46px;
+    height: 46px;
+    font-size: 0.8rem;
+  }
+  .game-topbar {
+    padding: 3px 8px;
+    font-size: 0.75rem;
+  }
+  .modal-card {
+    max-height: 96vh;
+    padding: 14px;
   }
 }
 

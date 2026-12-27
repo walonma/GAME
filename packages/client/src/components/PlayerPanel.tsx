@@ -1,4 +1,4 @@
-import { PublicPlayerView, Meld, DiscardEntry } from "@mahjong/shared";
+import { PublicPlayerView, Meld } from "@mahjong/shared";
 import { MahjongTile } from "./MahjongTile";
 
 interface Props {
@@ -6,7 +6,6 @@ interface Props {
   isMe: boolean;
   isCurrentTurn: boolean;
   position: "top" | "bottom" | "left" | "right";
-  discards: DiscardEntry[];
 }
 
 function MeldView({ meld }: { meld: Meld }) {
@@ -19,7 +18,7 @@ function MeldView({ meld }: { meld: Meld }) {
   );
 }
 
-export function PlayerPanel({ player, isMe, isCurrentTurn, position, discards }: Props) {
+export function PlayerPanel({ player, isMe, isCurrentTurn, position }: Props) {
   return (
     <div className={`player-panel panel-${position} ${isCurrentTurn ? "panel-active" : ""}`}>
       <div className="player-header">
@@ -47,13 +46,6 @@ export function PlayerPanel({ player, isMe, isCurrentTurn, position, discards }:
         </div>
       )}
       {!isMe && <div className="hand-count">手牌 {player.handCount} 張</div>}
-      {discards.length > 0 && (
-        <div className="discard-row">
-          {discards.map((d, i) => (
-            <MahjongTile key={i} tile={d.tile} small />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
