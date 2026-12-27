@@ -1,0 +1,15 @@
+{
+  "name": "台灣麻將連線",
+  "short_name": "台灣麻將",
+  "description": "四人連線／電腦補位台灣十六張麻將",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#0a2a1a",
+  "theme_color": "#0a2a1a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

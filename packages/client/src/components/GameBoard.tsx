@@ -1,5 +1,5 @@
 import { GameStateView } from "@mahjong/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { socket } from "../socket";
 import { PlayerPanel } from "./PlayerPanel";
 import { MahjongTile } from "./MahjongTile";
@@ -20,11 +20,31 @@ interface Props {
 
 const SEAT_WIND = ["東", "南", "西", "北"];
 
+function useFullscreenSupport() {
+  const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const supported = typeof document.documentElement.requestFullscreen === "function";
+  function toggle() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+  return { supported, isFullscreen, toggle };
+}
+
 export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }: Props) {
   const mySeat = view.mySeat ?? 0;
   const canDiscard = view.myLegalActions.some((a) => a.type === "discard");
   const [showHelp, setShowHelp] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const fullscreen = useFullscreenSupport();
 
   function seatAt(offset: number) {
     return (mySeat + offset) % 4;
@@ -52,17 +72,52 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
   return (
     <div className="screen game-screen">
       <div className="game-topbar">
+        <div className="menu-anchor">
+          <button className="btn btn-link menu-toggle" onClick={() => setShowMenu((v) => !v)} aria-label="選單">
+            ☰
+          </button>
+          {showMenu && (
+            <>
+              <div className="menu-backdrop" onClick={() => setShowMenu(false)} />
+              <div className="dropdown-menu">
+                {fullscreen.supported && (
+                  <button
+                    className="dropdown-item"
+                    onClick={() => {
+                      fullscreen.toggle();
+                      setShowMenu(false);
+                    }}
+                  >
+                    {fullscreen.isFullscreen ? "離開全螢幕" : "進入全螢幕"}
+                  </button>
+                )}
+                <button
+                  className="dropdown-item"
+                  onClick={() => {
+                    setShowLog((v) => !v);
+                    setShowMenu(false);
+                  }}
+                >
+                  記錄
+                </button>
+                <button
+                  className="dropdown-item"
+                  onClick={() => {
+                    setShowHelp(true);
+                    setShowMenu(false);
+                  }}
+                >
+                  說明
+                </button>
+                <button className="dropdown-item" onClick={leave}>
+                  {leaveLabel}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <span>{topbarTitle ?? `房間 ${view.roomCode}`}</span>
         <span>牌堆剩餘 {view.wallRemaining}</span>
-        <button className="btn btn-link" onClick={() => setShowLog((v) => !v)}>
-          記錄
-        </button>
-        <button className="btn btn-link" onClick={() => setShowHelp(true)}>
-          說明
-        </button>
-        <button className="btn btn-link" onClick={leave}>
-          {leaveLabel}
-        </button>
         {showLog && (
           <div className="log-drawer">
             {view.log
