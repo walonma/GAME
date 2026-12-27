@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { CreateRoomResponse, JoinRoomResponse } from "@mahjong/shared";
-import { emitAck } from "../socket";
+import { emitAck, emitAction } from "../socket";
 import { loadName, saveName, saveSession } from "../storage";
-import { GAME_MODE_LABEL } from "../config";
+import { GAME_MODE_LABEL, ALLOW_BOTS } from "../config";
+import { HelpModal } from "./HelpModal";
 
 interface Props {
   onJoined: () => void;
@@ -13,6 +14,7 @@ export function Home({ onJoined }: Props) {
   const [roomCode, setRoomCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
 
   async function handleCreate() {
     if (!name.trim()) return setError("請先輸入你的名字");
@@ -40,6 +42,25 @@ export function Home({ onJoined }: Props) {
       const code = roomCode.trim().toUpperCase();
       const res = await emitAck<JoinRoomResponse & { ok: true }>("room:join", { roomCode: code, name: name.trim() });
       saveSession({ roomCode: code, playerToken: res.playerToken, name: name.trim() });
+      onJoined();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSolo() {
+    if (!name.trim()) return setError("請先輸入你的名字");
+    setBusy(true);
+    setError(null);
+    try {
+      saveName(name.trim());
+      const res = await emitAck<CreateRoomResponse & { ok: true }>("room:create", { name: name.trim() });
+      saveSession({ roomCode: res.roomCode, playerToken: res.playerToken, name: name.trim() });
+      await emitAction({ type: "fill-bots" });
+      await emitAction({ type: "ready", ready: true });
+      await emitAction({ type: "start" });
       onJoined();
     } catch (e: any) {
       setError(e.message);
@@ -76,9 +97,20 @@ export function Home({ onJoined }: Props) {
             加入房間
           </button>
         </div>
+
+        {ALLOW_BOTS && (
+          <button className="btn" onClick={handleSolo} disabled={busy}>
+            單人遊戲（對戰電腦）
+          </button>
+        )}
+
+        <button className="btn btn-link" onClick={() => setShowHelp(true)}>
+          遊戲說明 / 台數規則
+        </button>
       </div>
 
       {error && <p className="error-text">{error}</p>}
+      {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
     </div>
   );
 }

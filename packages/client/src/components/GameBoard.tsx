@@ -1,10 +1,12 @@
 import { GameStateView } from "@mahjong/shared";
+import { useState } from "react";
 import { socket } from "../socket";
 import { PlayerPanel } from "./PlayerPanel";
 import { MahjongTile } from "./MahjongTile";
 import { ActionBar } from "./ActionBar";
 import { Countdown } from "./Countdown";
 import { HandResultModal } from "./HandResultModal";
+import { HelpModal } from "./HelpModal";
 import { clearSession } from "../storage";
 
 interface Props {
@@ -17,6 +19,7 @@ const POSITIONS: ("bottom" | "right" | "top" | "left")[] = ["bottom", "right", "
 export function GameBoard({ view, onLeave }: Props) {
   const mySeat = view.mySeat ?? 0;
   const canDiscard = view.myLegalActions.some((a) => a.type === "discard");
+  const [showHelp, setShowHelp] = useState(false);
 
   function seatAt(offset: number) {
     return (mySeat + offset) % 4;
@@ -41,6 +44,9 @@ export function GameBoard({ view, onLeave }: Props) {
       <div className="game-topbar">
         <span>房間 {view.roomCode}</span>
         <span>牌堆剩餘 {view.wallRemaining}</span>
+        <button className="btn btn-link" onClick={() => setShowHelp(true)}>
+          說明
+        </button>
         <button className="btn btn-link" onClick={leave}>
           離開
         </button>
@@ -111,6 +117,7 @@ export function GameBoard({ view, onLeave }: Props) {
       </div>
 
       {view.phase === "hand-end" && <HandResultModal view={view} />}
+      {showHelp && <HelpModal onClose={() => setShowHelp(false)} />}
     </div>
   );
 }

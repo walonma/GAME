@@ -127,6 +127,17 @@ whatever in its hand looks least useful to keep (isolated honor tiles first, the
 number tiles, keeping pairs/triplets and tiles with run potential). It's meant to keep a
 short-handed game moving and be a reasonable opponent, not to play optimally.
 
+On builds where bots are enabled, the home screen also has a **單人遊戲（對戰電腦）** button
+that skips the lobby entirely: it creates a room, fills all 3 other seats with bots, and
+starts the game in one click, for whenever you just want to play by yourself.
+
+### In-game help
+
+Both the home screen and the in-game topbar have a **說明** / **遊戲說明 / 台數規則** button
+that opens a reference covering the turn/chi/pon/kong/hu rules and a full table of every
+tai (台) pattern the engine actually scores, with its tai value and a short description —
+useful for anyone who doesn't already know Taiwanese mahjong scoring by heart.
+
 ## Rules implemented (and scope notes)
 
 This is a full **16-tile Taiwan Mahjong** engine, not a simplified variant:

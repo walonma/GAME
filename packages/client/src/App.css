@@ -622,3 +622,90 @@ body {
     font-size: 1.2rem;
   }
 }
+
+/* ---------------- Help modal ---------------- */
+
+.help-card {
+  max-width: 640px;
+  text-align: left;
+}
+
+.help-card h2 {
+  text-align: center;
+  margin-top: 0;
+}
+
+.help-section {
+  margin-top: 18px;
+}
+
+.help-section h3 {
+  color: var(--accent);
+  border-bottom: 1px solid var(--panel-border);
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.help-list {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.help-note {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.tai-table {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px 0;
+}
+
+.tai-table-row {
+  display: grid;
+  grid-template-columns: 4.5em 4em 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 6px;
+  border-radius: 6px;
+}
+
+.tai-table-row:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tai-table-name {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.tai-table-tai {
+  color: var(--good);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tai-table-desc {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .tai-table-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .tai-table-tai {
+    font-size: 0.85rem;
+  }
+}
