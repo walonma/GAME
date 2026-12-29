@@ -15,7 +15,8 @@ interface Props {
   onLeave: () => void;
   /** Overrides the topbar's "離開" button label (e.g. "重新開局" for the offline solo build). */
   leaveLabel?: string;
-  /** Overrides the topbar's "房間 X" label (e.g. for the offline solo build, which has no real room). */
+  /** Overrides the topbar's "房間 X" label (e.g. "" to hide it entirely in the offline solo build,
+   * which has no real room to share). Leave undefined to show the room code (online multiplayer). */
   topbarTitle?: string;
 }
 
@@ -95,6 +96,8 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
   const adviceTiles = advice ? (advice.shantenAfter === 0 ? advice.waitingTiles : advice.ukeireTiles) : [];
   const adviceWithCounts = adviceTiles.map((w) => ({ ...w, remaining: remainingCount(w, view) }));
   const adviceTotalRemaining = adviceWithCounts.reduce((s, w) => s + w.remaining, 0);
+  const titleText = topbarTitle === undefined ? `房間 ${view.roomCode}` : topbarTitle;
+  const roundLabel = `${SEAT_WIND[view.roundWind - 1]}風${SEAT_WIND[view.dealerSeat]}局`;
 
   return (
     <div className="screen game-screen">
@@ -152,7 +155,8 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
             </>
           )}
         </div>
-        <span>{topbarTitle ?? `房間 ${view.roomCode}`}</span>
+        <span>{titleText}</span>
+        <span className="round-indicator">{roundLabel}</span>
         <span>牌堆剩餘 {view.wallRemaining}</span>
         {showLog && (
           <div className="log-drawer">

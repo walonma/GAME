@@ -19,7 +19,7 @@ function GameSession({ onRestart }: { onRestart: () => void }) {
     };
   }, [runner]);
 
-  return <GameBoard view={view} onLeave={onRestart} leaveLabel="重新開局" topbarTitle="單人離線模式" />;
+  return <GameBoard view={view} onLeave={onRestart} leaveLabel="重新開局" topbarTitle="" />;
 }
 
 export default function SoloApp() {
