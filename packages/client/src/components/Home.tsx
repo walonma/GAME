@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { CreateRoomResponse, JoinRoomResponse } from "@mahjong/shared";
+import { BotDifficulty, CreateRoomResponse, JoinRoomResponse } from "@mahjong/shared";
 import { emitAck, emitAction } from "../socket";
-import { loadName, saveName, saveSession } from "../storage";
+import { loadBotDifficulty, loadName, saveBotDifficulty, saveName, saveSession } from "../storage";
 import { GAME_MODE_LABEL, ALLOW_BOTS } from "../config";
 import { HelpModal } from "./HelpModal";
 
@@ -9,12 +9,15 @@ interface Props {
   onJoined: () => void;
 }
 
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "簡單", normal: "普通", hard: "困難" };
+
 export function Home({ onJoined }: Props) {
   const [name, setName] = useState(loadName());
   const [roomCode, setRoomCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  const [difficulty, setDifficulty] = useState<BotDifficulty>(loadBotDifficulty);
 
   async function handleCreate() {
     if (!name.trim()) return setError("請先輸入你的名字");
@@ -58,7 +61,8 @@ export function Home({ onJoined }: Props) {
       saveName(name.trim());
       const res = await emitAck<CreateRoomResponse & { ok: true }>("room:create", { name: name.trim() });
       saveSession({ roomCode: res.roomCode, playerToken: res.playerToken, name: name.trim() });
-      await emitAction({ type: "fill-bots" });
+      saveBotDifficulty(difficulty);
+      await emitAction({ type: "fill-bots", difficulty });
       await emitAction({ type: "ready", ready: true });
       await emitAction({ type: "start" });
       onJoined();
@@ -99,9 +103,26 @@ export function Home({ onJoined }: Props) {
         </div>
 
         {ALLOW_BOTS && (
-          <button className="btn" onClick={handleSolo} disabled={busy}>
-            單人遊戲（對戰電腦）
-          </button>
+          <>
+            <div className="difficulty-row">
+              <span>電腦難度</span>
+              <div className="difficulty-buttons">
+                {(Object.keys(DIFFICULTY_LABELS) as BotDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`difficulty-btn ${difficulty === d ? "difficulty-btn-active" : ""}`}
+                    onClick={() => setDifficulty(d)}
+                  >
+                    {DIFFICULTY_LABELS[d]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button className="btn" onClick={handleSolo} disabled={busy}>
+              單人遊戲（對戰電腦）
+            </button>
+          </>
         )}
 
         <button className="btn btn-link" onClick={() => setShowHelp(true)}>

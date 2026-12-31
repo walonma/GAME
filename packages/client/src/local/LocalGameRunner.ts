@@ -1,5 +1,5 @@
 import { MahjongGame, chooseBotAction } from "@mahjong/engine";
-import { ClientAction, GameStateView, sortTiles } from "@mahjong/shared";
+import { BotDifficulty, ClientAction, GameStateView, sortTiles } from "@mahjong/shared";
 
 // Drives a fully offline, single-player game: seat 0 is the human, seats 1-3 are bots.
 // Mirrors packages/server/src/socket/index.ts's claim-timer / bot-scheduling logic, but
@@ -17,12 +17,18 @@ export class LocalGameRunner {
   private claimTimer?: ReturnType<typeof setTimeout>;
   private botTimerSeats = new Set<number>();
   private disposed = false;
+  botDifficulty: BotDifficulty;
 
-  constructor(humanName: string) {
+  constructor(humanName: string, difficulty: BotDifficulty = "normal") {
+    this.botDifficulty = difficulty;
     this.game = new MahjongGame([humanName || "你", "電腦南", "電腦西", "電腦北"]);
     this.game.setClaimWindowCallback((ms) => this.armClaimTimer(ms));
     this.game.startHand({ dealerSeat: 0, roundWind: 1, handNumber: 1 });
     this.scheduleBotTurnsIfNeeded();
+  }
+
+  setDifficulty(difficulty: BotDifficulty) {
+    this.botDifficulty = difficulty;
   }
 
   subscribe(fn: Listener): () => void {
@@ -42,6 +48,8 @@ export class LocalGameRunner {
     try {
       if (action.type === "next-hand") {
         if (this.game.phase === "hand-end") this.game.advanceToNextHand();
+      } else if (action.type === "set-bot-difficulty") {
+        this.setDifficulty(action.difficulty);
       } else {
         this.game.handleAction(0, action);
       }
@@ -81,7 +89,7 @@ export class LocalGameRunner {
         this.botTimerSeats.delete(seat);
         if (this.disposed || this.game.getLegalActionsFor(seat).length === 0) return;
         try {
-          this.game.handleAction(seat, chooseBotAction(this.game, seat));
+          this.game.handleAction(seat, chooseBotAction(this.game, seat, this.botDifficulty));
         } catch {
           // Stale decision (e.g. a claim window the human already resolved) - skip it.
         }
@@ -125,6 +133,7 @@ export class LocalGameRunner {
       log: game.log,
       handResult: game.handResult,
       hostSeat: 0,
+      botDifficulty: this.botDifficulty,
     };
   }
 }

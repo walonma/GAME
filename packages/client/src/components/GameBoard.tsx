@@ -1,4 +1,4 @@
-import { GameStateView, Suit, isSameTileType, tileLabel } from "@mahjong/shared";
+import { BotDifficulty, GameStateView, Suit, isSameTileType, tileLabel } from "@mahjong/shared";
 import { suggestDiscard } from "@mahjong/engine";
 import { useEffect, useState } from "react";
 import { socket } from "../socket";
@@ -21,6 +21,7 @@ interface Props {
 }
 
 const SEAT_WIND = ["東", "南", "西", "北"];
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "簡單", normal: "普通", hard: "困難" };
 
 function useFullscreenSupport() {
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
@@ -83,6 +84,10 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
     onLeave();
   }
 
+  function setDifficulty(difficulty: BotDifficulty) {
+    socket.emit("action", { type: "set-bot-difficulty", difficulty });
+  }
+
   function renderOpponent(offset: 1 | 2 | 3, pos: "top" | "left" | "right") {
     const seat = seatAt(offset);
     const player = view.players.find((p) => p.seat === seat);
@@ -98,6 +103,7 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
   const adviceTotalRemaining = adviceWithCounts.reduce((s, w) => s + w.remaining, 0);
   const titleText = topbarTitle === undefined ? `房間 ${view.roomCode}` : topbarTitle;
   const roundLabel = `${SEAT_WIND[view.roundWind - 1]}風${SEAT_WIND[view.dealerSeat]}局`;
+  const hasBots = view.players.some((p) => p.isBot);
 
   return (
     <div className="screen game-screen">
@@ -130,6 +136,22 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
                 >
                   {teachMode ? "關閉邊打邊教 ✓" : "開啟邊打邊教"}
                 </button>
+                {hasBots && (
+                  <div className="dropdown-item dropdown-difficulty">
+                    <span>電腦難度</span>
+                    <div className="difficulty-buttons">
+                      {(Object.keys(DIFFICULTY_LABELS) as BotDifficulty[]).map((d) => (
+                        <button
+                          key={d}
+                          className={`difficulty-btn ${view.botDifficulty === d ? "difficulty-btn-active" : ""}`}
+                          onClick={() => setDifficulty(d)}
+                        >
+                          {DIFFICULTY_LABELS[d]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <button
                   className="dropdown-item"
                   onClick={() => {

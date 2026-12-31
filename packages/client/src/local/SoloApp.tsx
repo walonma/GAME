@@ -3,10 +3,10 @@ import { GameStateView } from "@mahjong/shared";
 import { LocalGameRunner } from "./LocalGameRunner";
 import { setActiveRunner } from "./localSocket";
 import { GameBoard } from "../components/GameBoard";
-import { loadName } from "../storage";
+import { loadBotDifficulty, loadName, saveBotDifficulty } from "../storage";
 
 function GameSession({ onRestart }: { onRestart: () => void }) {
-  const [runner] = useState(() => new LocalGameRunner(loadName() || "玩家"));
+  const [runner] = useState(() => new LocalGameRunner(loadName() || "玩家", loadBotDifficulty()));
   const [view, setView] = useState<GameStateView>(() => runner.buildView());
 
   useEffect(() => {
@@ -18,6 +18,10 @@ function GameSession({ onRestart }: { onRestart: () => void }) {
       runner.dispose();
     };
   }, [runner]);
+
+  useEffect(() => {
+    saveBotDifficulty(view.botDifficulty);
+  }, [view.botDifficulty]);
 
   return <GameBoard view={view} onLeave={onRestart} leaveLabel="重新開局" topbarTitle="" />;
 }

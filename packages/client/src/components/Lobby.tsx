@@ -1,6 +1,7 @@
-import { GameStateView } from "@mahjong/shared";
+import { useState } from "react";
+import { BotDifficulty, GameStateView } from "@mahjong/shared";
 import { socket } from "../socket";
-import { clearSession } from "../storage";
+import { clearSession, loadBotDifficulty, saveBotDifficulty } from "../storage";
 import { ALLOW_BOTS } from "../config";
 
 interface Props {
@@ -9,12 +10,14 @@ interface Props {
 }
 
 const SEAT_LABELS = ["東", "南", "西", "北"];
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "簡單", normal: "普通", hard: "困難" };
 
 export function Lobby({ view, onLeave }: Props) {
   const me = view.players.find((p) => p.seat === view.mySeat);
   const allFull = view.players.length === 4;
   const allReady = allFull && view.players.every((p) => p.ready);
   const isHost = view.mySeat === view.hostSeat;
+  const [difficulty, setDifficulty] = useState<BotDifficulty>(loadBotDifficulty);
 
   function toggleReady() {
     socket.emit("action", { type: "ready", ready: !me?.ready });
@@ -25,7 +28,8 @@ export function Lobby({ view, onLeave }: Props) {
   }
 
   function fillBots() {
-    socket.emit("action", { type: "fill-bots" });
+    saveBotDifficulty(difficulty);
+    socket.emit("action", { type: "fill-bots", difficulty });
   }
 
   function leave() {
@@ -74,9 +78,26 @@ export function Lobby({ view, onLeave }: Props) {
           {me?.ready ? "取消準備" : "我準備好了"}
         </button>
         {!allFull && ALLOW_BOTS && (
-          <button className="btn" onClick={fillBots}>
-            找電腦補位
-          </button>
+          <>
+            <div className="difficulty-row">
+              <span>電腦難度</span>
+              <div className="difficulty-buttons">
+                {(Object.keys(DIFFICULTY_LABELS) as BotDifficulty[]).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`difficulty-btn ${difficulty === d ? "difficulty-btn-active" : ""}`}
+                    onClick={() => setDifficulty(d)}
+                  >
+                    {DIFFICULTY_LABELS[d]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button className="btn" onClick={fillBots}>
+              找電腦補位
+            </button>
+          </>
         )}
         {isHost && (
           <button className="btn btn-primary" onClick={start} disabled={!allReady}>

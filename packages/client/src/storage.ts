@@ -1,3 +1,5 @@
+import { BotDifficulty } from "@mahjong/shared";
+
 export interface SavedSession {
   roomCode: string;
   playerToken: string;
@@ -38,4 +40,13 @@ export function loadTeachMode(): boolean {
 
 export function saveTeachMode(enabled: boolean) {
   localStorage.setItem("mahjong-teach-mode", enabled ? "1" : "0");
+}
+
+export function loadBotDifficulty(): BotDifficulty {
+  const raw = localStorage.getItem("mahjong-bot-difficulty");
+  return raw === "easy" || raw === "normal" || raw === "hard" ? raw : "normal";
+}
+
+export function saveBotDifficulty(difficulty: BotDifficulty) {
+  localStorage.setItem("mahjong-bot-difficulty", difficulty);
 }

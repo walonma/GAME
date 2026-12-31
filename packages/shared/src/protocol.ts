@@ -2,6 +2,8 @@ import { Tile } from "./tiles";
 
 export type MeldType = "chi" | "pon" | "kong-concealed" | "kong-exposed" | "kong-added";
 
+export type BotDifficulty = "easy" | "normal" | "hard";
+
 export interface Meld {
   type: MeldType;
   tiles: Tile[];
@@ -76,6 +78,8 @@ export interface GameStateView {
   log: string[];
   handResult?: HandResult;
   hostSeat: number;
+  /** Only meaningful when at least one seat isBot; controls how strong chooseBotAction plays. */
+  botDifficulty: BotDifficulty;
 }
 
 // ---- Client -> Server actions ----
@@ -90,7 +94,8 @@ export type ClientAction =
   | { type: "chi"; tileIds: string[] }
   | { type: "pass" }
   | { type: "next-hand" }
-  | { type: "fill-bots" };
+  | { type: "fill-bots"; difficulty?: BotDifficulty }
+  | { type: "set-bot-difficulty"; difficulty: BotDifficulty };
 
 export interface CreateRoomRequest {
   name: string;

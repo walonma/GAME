@@ -1,13 +1,20 @@
-import { ClientAction, LegalAction, Tile } from "@mahjong/shared";
+import { BotDifficulty, ClientAction, LegalAction, Meld, Tile } from "@mahjong/shared";
 import { MahjongGame } from "./MahjongGame";
+import { calculateShanten, suggestDiscard } from "./Advisor";
 
-// A simple heuristic bot, not a full solver: always takes a win or a kong when available,
-// calls pon/chi opportunistically (not every time, so it doesn't recklessly expose its hand),
-// and otherwise discards the tile that looks least useful to keep. Good enough for a casual
-// game against friends, not meant to play optimally.
+// Three difficulty tiers, not full solvers - good enough for a casual game against friends.
+//
+// easy/normal: the original heuristic bot (calls pon/chi at a flat random chance, discards by
+// a simple "how flexible is this tile" score). easy adds a chance of an outright careless
+// discard on top, so it visibly plays worse than normal.
+//
+// hard: reuses the engine's own shanten calculator (packages/engine/src/Advisor.ts, built for
+// the "邊打邊教" teaching feature) to actually play well - it only calls pon/chi when doing so
+// provably shortens the road to tenpai, and always discards the tile suggestDiscard rates best.
 
-const PON_CALL_CHANCE = 0.6;
-const CHI_CALL_CHANCE = 0.5;
+const PON_CALL_CHANCE: Record<BotDifficulty, number> = { easy: 0.35, normal: 0.6, hard: 0 };
+const CHI_CALL_CHANCE: Record<BotDifficulty, number> = { easy: 0.3, normal: 0.5, hard: 0 };
+const EASY_RANDOM_DISCARD_CHANCE = 0.35;
 
 function tileKey(t: Tile): string {
   return `${t.suit}${t.value}`;
@@ -51,8 +58,45 @@ function find<T extends LegalAction["type"]>(actions: LegalAction[], type: T): E
   return actions.find((a) => a.type === type) as Extract<LegalAction, { type: T }> | undefined;
 }
 
-export function chooseBotAction(game: MahjongGame, seat: number): ClientAction {
+function withoutIds(hand: Tile[], ids: string[]): Tile[] {
+  const idSet = new Set(ids);
+  return hand.filter((t) => !idSet.has(t.id));
+}
+
+/** calculateShanten only ever reads melds.length, so a run of empty placeholders stands in fine
+ * for "what if I already had N melds" without needing to construct real Meld objects. */
+function shantenAfterCalling(concealedAfterCall: Tile[], meldCountAfterCall: number): number {
+  const placeholders: Meld[] = Array.from({ length: meldCountAfterCall }, () => ({ type: "chi", tiles: [] }));
+  return calculateShanten(concealedAfterCall, placeholders);
+}
+
+/** Only call pon/chi when it provably helps: always when it shortens the road to tenpai, and
+ * only sometimes when it merely keeps pace (calling exposes the hand for no real gain). */
+function shouldCallForHard(hand: Tile[], melds: Meld[], groupTileIds: string[]): boolean {
+  const before = calculateShanten(hand, melds);
+  const after = shantenAfterCalling(withoutIds(hand, groupTileIds), melds.length + 1);
+  if (after < before) return Math.random() < 0.95;
+  if (after === before) return Math.random() < 0.2;
+  return false;
+}
+
+function pickBestChiGroup(hand: Tile[], melds: Meld[], groups: string[][]): string[] {
+  let best = groups[0];
+  let bestShanten = Infinity;
+  for (const group of groups) {
+    const shanten = shantenAfterCalling(withoutIds(hand, group), melds.length + 1);
+    if (shanten < bestShanten) {
+      bestShanten = shanten;
+      best = group;
+    }
+  }
+  return best;
+}
+
+export function chooseBotAction(game: MahjongGame, seat: number, difficulty: BotDifficulty = "normal"): ClientAction {
   const actions = game.getLegalActionsFor(seat);
+  const hand = game.players[seat].hand;
+  const melds = game.players[seat].melds;
 
   if (find(actions, "hu")) return { type: "hu" };
 
@@ -60,16 +104,32 @@ export function chooseBotAction(game: MahjongGame, seat: number): ClientAction {
   if (kong) return { type: "kong", tileIds: kong.groups[0] };
 
   const pon = find(actions, "pon");
-  if (pon && Math.random() < PON_CALL_CHANCE) return { type: "pon", tileIds: pon.groups[0] };
+  if (pon) {
+    const willCall = difficulty === "hard" ? shouldCallForHard(hand, melds, pon.groups[0]) : Math.random() < PON_CALL_CHANCE[difficulty];
+    if (willCall) return { type: "pon", tileIds: pon.groups[0] };
+  }
 
   const chi = find(actions, "chi");
-  if (chi && Math.random() < CHI_CALL_CHANCE) {
-    const group = chi.groups[Math.floor(Math.random() * chi.groups.length)];
-    return { type: "chi", tileIds: group };
+  if (chi) {
+    if (difficulty === "hard") {
+      const group = pickBestChiGroup(hand, melds, chi.groups);
+      if (shouldCallForHard(hand, melds, group)) return { type: "chi", tileIds: group };
+    } else if (Math.random() < CHI_CALL_CHANCE[difficulty]) {
+      const group = chi.groups[Math.floor(Math.random() * chi.groups.length)];
+      return { type: "chi", tileIds: group };
+    }
   }
 
   if (find(actions, "discard")) {
-    const tile = pickDiscardTile(game.players[seat].hand);
+    let tile: Tile;
+    if (difficulty === "hard") {
+      const advice = suggestDiscard(hand, melds);
+      tile = (advice && hand.find((t) => t.id === advice.tileId)) || pickDiscardTile(hand);
+    } else if (difficulty === "easy" && Math.random() < EASY_RANDOM_DISCARD_CHANCE) {
+      tile = hand[Math.floor(Math.random() * hand.length)];
+    } else {
+      tile = pickDiscardTile(hand);
+    }
     return { type: "discard", tileId: tile.id };
   }
 

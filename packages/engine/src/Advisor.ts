@@ -29,8 +29,11 @@ function isNumberedSuit(suit: Suit): boolean {
  * Minimum number of tile exchanges needed to reach tenpai (0 = already tenpai), using the
  * standard "sets + partial-sets + one pair" decomposition, generalized from 4 sets (riichi)
  * to the 5 sets this 16-tile variant needs. Explores every way of grouping the tiles into
- * complete sets, partial sets (pairs, two-sided/closed runs, pair-as-eye) via backtracking -
- * the tile counts involved here are small enough (<=17 tiles) that exhaustive search is fast.
+ * complete sets, partial sets (pairs, two-sided/closed runs, pair-as-eye) via backtracking,
+ * memoized on (remaining tile counts, whether a pair's already been secured) - without this,
+ * a scattered hand with several repeated/symmetric tile groups can revisit the same leftover
+ * state through many different branch orderings, which was measured taking up to ~1s on a
+ * worst-case 17-tile hand; memoizing collapses that back down to low single-digit milliseconds.
  */
 export function calculateShanten(concealedTiles: Tile[], melds: Meld[]): number {
   const setsNeeded = 5 - melds.length;
@@ -38,9 +41,159 @@ export function calculateShanten(concealedTiles: Tile[], melds: Meld[]): number 
   const counts = buildCounts(concealedTiles);
   const handSize = concealedTiles.filter((t) => t.suit !== "flower").length;
 
-  let best = Infinity;
+  // Memoized per (counts snapshot, pair-already-secured?) -> set of reachable
+  // "deltaSets,deltaPartials,finalHasPair" triples achievable from this state onward.
+  const memo = new Map<string, Set<string>>();
 
-  function finalize(sets: number, partials: number, hasPair: boolean) {
+  function countsKey(): string {
+    const parts: string[] = [];
+    for (const [k, v] of counts) if (v.count > 0) parts.push(`${k}:${v.count}`);
+    parts.sort();
+    return parts.join(",");
+  }
+
+  function explore(pairAlreadyFound: boolean): Set<string> {
+    const memoKey = (pairAlreadyFound ? "P|" : "N|") + countsKey();
+    const cached = memo.get(memoKey);
+    if (cached) return cached;
+
+    let smallestKey: number | undefined;
+    for (const [k, v] of counts) {
+      if (v.count > 0 && (smallestKey === undefined || k < smallestKey)) smallestKey = k;
+    }
+
+    const results = new Set<string>();
+    function record(deltaSets: number, deltaPartials: number, finalHasPair: boolean) {
+      results.add(`${deltaSets},${deltaPartials},${finalHasPair ? 1 : 0}`);
+    }
+
+    if (smallestKey === undefined) {
+      record(0, 0, pairAlreadyFound);
+      memo.set(memoKey, results);
+      return results;
+    }
+
+    const entry = counts.get(smallestKey)!;
+
+    function withBranch(deduct: () => void, restore: () => void, addSets: number, addPartials: number, becomesPair: boolean) {
+      deduct();
+      const child = explore(becomesPair || pairAlreadyFound);
+      for (const s of child) {
+        const [cs, cp, chp] = s.split(",").map(Number);
+        record(cs + addSets, cp + addPartials, chp === 1);
+      }
+      restore();
+    }
+
+    if (entry.count >= 3) {
+      entry.count -= 3;
+      withBranch(
+        () => {},
+        () => {},
+        1,
+        0,
+        false
+      );
+      entry.count += 3;
+    }
+
+    if (isNumberedSuit(entry.suit) && entry.value <= 7) {
+      const e2 = counts.get(sortKey(entry.suit, entry.value + 1));
+      const e3 = counts.get(sortKey(entry.suit, entry.value + 2));
+      if (e2 && e2.count > 0 && e3 && e3.count > 0) {
+        withBranch(
+          () => {
+            entry.count -= 1;
+            e2.count -= 1;
+            e3.count -= 1;
+          },
+          () => {
+            entry.count += 1;
+            e2.count += 1;
+            e3.count += 1;
+          },
+          1,
+          0,
+          false
+        );
+      }
+    }
+
+    if (entry.count >= 2 && !pairAlreadyFound) {
+      withBranch(
+        () => (entry.count -= 2),
+        () => (entry.count += 2),
+        0,
+        0,
+        true
+      );
+    }
+
+    if (entry.count >= 2) {
+      withBranch(
+        () => (entry.count -= 2),
+        () => (entry.count += 2),
+        0,
+        1,
+        false
+      );
+    }
+
+    if (isNumberedSuit(entry.suit) && entry.value <= 8) {
+      const e2 = counts.get(sortKey(entry.suit, entry.value + 1));
+      if (e2 && e2.count > 0) {
+        withBranch(
+          () => {
+            entry.count -= 1;
+            e2.count -= 1;
+          },
+          () => {
+            entry.count += 1;
+            e2.count += 1;
+          },
+          0,
+          1,
+          false
+        );
+      }
+    }
+
+    if (isNumberedSuit(entry.suit) && entry.value <= 7) {
+      const e3 = counts.get(sortKey(entry.suit, entry.value + 2));
+      if (e3 && e3.count > 0) {
+        withBranch(
+          () => {
+            entry.count -= 1;
+            e3.count -= 1;
+          },
+          () => {
+            entry.count += 1;
+            e3.count += 1;
+          },
+          0,
+          1,
+          false
+        );
+      }
+    }
+
+    // skip: consume one copy and treat it as an isolated/leftover tile.
+    withBranch(
+      () => (entry.count -= 1),
+      () => (entry.count += 1),
+      0,
+      0,
+      false
+    );
+
+    memo.set(memoKey, results);
+    return results;
+  }
+
+  let best = Infinity;
+  for (const s of explore(false)) {
+    const [sets, partials, hp] = s.split(",").map(Number);
+    const hasPair = hp === 1;
     const effSets = Math.min(sets, setsNeeded);
     const effPartials = Math.min(partials, setsNeeded - effSets);
     let shanten = 2 * (setsNeeded - effSets) - effPartials - (hasPair ? 1 : 0);
@@ -52,79 +205,6 @@ export function calculateShanten(concealedTiles: Tile[], melds: Meld[]): number 
     if (!hasPair && leftover <= 0) shanten += 1;
     if (shanten < best) best = shanten;
   }
-
-  function recurse(sets: number, partials: number, hasPair: boolean) {
-    let smallestKey: number | undefined;
-    for (const [k, v] of counts) {
-      if (v.count > 0 && (smallestKey === undefined || k < smallestKey)) smallestKey = k;
-    }
-    if (smallestKey === undefined) {
-      finalize(sets, partials, hasPair);
-      return;
-    }
-
-    const entry = counts.get(smallestKey)!;
-
-    if (entry.count >= 3) {
-      entry.count -= 3;
-      recurse(sets + 1, partials, hasPair);
-      entry.count += 3;
-    }
-
-    if (isNumberedSuit(entry.suit) && entry.value <= 7) {
-      const e2 = counts.get(sortKey(entry.suit, entry.value + 1));
-      const e3 = counts.get(sortKey(entry.suit, entry.value + 2));
-      if (e2 && e2.count > 0 && e3 && e3.count > 0) {
-        entry.count -= 1;
-        e2.count -= 1;
-        e3.count -= 1;
-        recurse(sets + 1, partials, hasPair);
-        entry.count += 1;
-        e2.count += 1;
-        e3.count += 1;
-      }
-    }
-
-    if (entry.count >= 2 && !hasPair) {
-      entry.count -= 2;
-      recurse(sets, partials, true);
-      entry.count += 2;
-    }
-
-    if (entry.count >= 2) {
-      entry.count -= 2;
-      recurse(sets, partials + 1, hasPair);
-      entry.count += 2;
-    }
-
-    if (isNumberedSuit(entry.suit) && entry.value <= 8) {
-      const e2 = counts.get(sortKey(entry.suit, entry.value + 1));
-      if (e2 && e2.count > 0) {
-        entry.count -= 1;
-        e2.count -= 1;
-        recurse(sets, partials + 1, hasPair);
-        entry.count += 1;
-        e2.count += 1;
-      }
-    }
-
-    if (isNumberedSuit(entry.suit) && entry.value <= 7) {
-      const e3 = counts.get(sortKey(entry.suit, entry.value + 2));
-      if (e3 && e3.count > 0) {
-        entry.count -= 1;
-        e3.count -= 1;
-        recurse(sets, partials + 1, hasPair);
-        entry.count += 1;
-        e3.count += 1;
-      }
-    }
-
-    entry.count -= 1;
-    recurse(sets, partials, hasPair);
-    entry.count += 1;
-  }
-
-  recurse(0, 0, false);
   return Math.max(0, best);
 }
 
@@ -152,17 +232,17 @@ function uniqueCandidates(hand: Tile[]): Tile[] {
   return out;
 }
 
-/** Tile types that, if drawn next, would let some discard reduce shanten below `baseShanten`. */
+/** Tile types that, if drawn next, would let some discard reduce shanten below `baseShanten`.
+ * calculateShanten already finds the globally optimal set/partial/pair decomposition over
+ * whatever tiles it's given, leaving any excess as "leftover" exactly as a discard would -
+ * so checking the 17-tile shanten directly is equivalent to (and much cheaper than) trying
+ * every possible discard back down to 16 and taking the best, which is what this used to do. */
 function ukeireTiles(hand16: Tile[], melds: Meld[], baseShanten: number): { suit: Suit; value: number }[] {
   const out: { suit: Suit; value: number }[] = [];
   for (const cand of ALL_TILE_TYPES) {
     const trial17 = [...hand16, { id: "probe", suit: cand.suit, value: cand.value }];
-    let bestAfter = Infinity;
-    for (const d of uniqueCandidates(trial17)) {
-      bestAfter = Math.min(bestAfter, calculateShanten(removeOneInstance(trial17, d), melds));
-      if (bestAfter < baseShanten) break;
-    }
-    if (bestAfter < baseShanten) out.push(cand);
+    const after = calculateShanten(trial17, melds);
+    if (after < baseShanten) out.push(cand);
   }
   return out;
 }

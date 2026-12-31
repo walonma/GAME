@@ -102,6 +102,25 @@ body {
   gap: 8px;
 }
 
+.difficulty-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+.difficulty-row .difficulty-buttons {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.difficulty-row .difficulty-btn {
+  padding: 6px 12px;
+}
+
 .join-row .room-code-input {
   flex: 1;
   text-transform: uppercase;
@@ -329,7 +348,7 @@ body {
   margin-top: 6px;
   display: flex;
   flex-direction: column;
-  min-width: 130px;
+  min-width: 170px;
   background: rgba(10, 26, 17, 0.98);
   border: 1px solid var(--wood-mid);
   border-radius: 8px;
@@ -355,6 +374,40 @@ body {
 .dropdown-item:hover,
 .dropdown-item:active {
   background: rgba(224, 182, 74, 0.15);
+}
+
+.dropdown-difficulty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: default;
+}
+
+.difficulty-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.difficulty-btn {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text-dim);
+  border-radius: 5px;
+  padding: 4px 0;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.difficulty-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.difficulty-btn-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #3a2200;
+  font-weight: 700;
 }
 
 /* Wood-rail frame around the felt table */

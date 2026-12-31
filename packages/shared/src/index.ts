@@ -32,6 +32,7 @@ export type {
   Phase,
   GameStateView,
   ClientAction,
+  BotDifficulty,
   CreateRoomRequest,
   CreateRoomResponse,
   JoinRoomRequest,

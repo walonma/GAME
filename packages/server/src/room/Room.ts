@@ -1,4 +1,4 @@
-import { GameStateView, PublicPlayerView, sortTiles, WIND_NAMES } from "@mahjong/shared";
+import { BotDifficulty, GameStateView, PublicPlayerView, sortTiles, WIND_NAMES } from "@mahjong/shared";
 import { MahjongGame } from "@mahjong/engine";
 
 export interface RoomPlayer {
@@ -23,6 +23,7 @@ export class Room {
   botTimerSeats: Set<number> = new Set();
   /** Set once the room is garbage-collected, so any already-scheduled bot timers stop rescheduling themselves. */
   deleted = false;
+  botDifficulty: BotDifficulty = "normal";
 
   constructor(code: string, hostToken: string) {
     this.code = code;
@@ -46,7 +47,8 @@ export class Room {
   }
 
   /** Fills every empty seat with a computer-controlled bot. Returns the number of bots added. */
-  fillWithBots(): number {
+  fillWithBots(difficulty?: BotDifficulty): number {
+    if (difficulty) this.botDifficulty = difficulty;
     let added = 0;
     for (let seat = 0; seat < 4; seat++) {
       if (this.players[seat] !== null) continue;
@@ -100,6 +102,7 @@ export class Room {
         myLegalActions: [],
         log: [],
         hostSeat,
+        botDifficulty: this.botDifficulty,
       };
     }
 
@@ -140,6 +143,7 @@ export class Room {
       log: game.log,
       handResult: game.handResult,
       hostSeat,
+      botDifficulty: this.botDifficulty,
     };
   }
 }

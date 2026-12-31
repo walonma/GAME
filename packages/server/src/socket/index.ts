@@ -55,7 +55,7 @@ export function registerSocketHandlers(io: Server, roomManager: RoomManager) {
         room.botTimerSeats.delete(seat);
         if (room.deleted || room.game !== game || game.getLegalActionsFor(seat).length === 0) return;
         try {
-          game.handleAction(seat, chooseBotAction(game, seat));
+          game.handleAction(seat, chooseBotAction(game, seat, room.botDifficulty));
         } catch {
           // The decision may have gone stale (e.g. a human already resolved this claim
           // window) between scheduling and firing - just skip this bot's move.
@@ -127,8 +127,11 @@ export function registerSocketHandlers(io: Server, roomManager: RoomManager) {
         } else if (action.type === "fill-bots") {
           if (process.env.ALLOW_BOTS === "false") throw new Error("此伺服器僅供真人四人連線，未開放電腦補位");
           if (room.game) throw new Error("遊戲已開始");
-          const added = room.fillWithBots();
+          const added = room.fillWithBots(action.difficulty);
           if (added === 0) throw new Error("已經沒有空位了");
+        } else if (action.type === "set-bot-difficulty") {
+          if (process.env.ALLOW_BOTS === "false") throw new Error("此伺服器僅供真人四人連線，未開放電腦補位");
+          room.botDifficulty = action.difficulty;
         } else if (action.type === "start") {
           if (room.game) throw new Error("遊戲已開始");
           if (room.filledSeats !== 4) throw new Error("需要滿四人才能開始");
