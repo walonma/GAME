@@ -50,3 +50,14 @@ export function loadBotDifficulty(): BotDifficulty {
 export function saveBotDifficulty(difficulty: BotDifficulty) {
   localStorage.setItem("mahjong-bot-difficulty", difficulty);
 }
+
+export type VoiceMode = "off" | "male" | "female";
+
+export function loadVoiceMode(): VoiceMode {
+  const raw = localStorage.getItem("mahjong-voice-mode");
+  return raw === "male" || raw === "female" ? raw : "off";
+}
+
+export function saveVoiceMode(mode: VoiceMode) {
+  localStorage.setItem("mahjong-voice-mode", mode);
+}

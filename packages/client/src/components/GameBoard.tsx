@@ -1,6 +1,6 @@
 import { BotDifficulty, GameStateView, Suit, isSameTileType, tileLabel } from "@mahjong/shared";
 import { suggestDiscard } from "@mahjong/engine";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { socket } from "../socket";
 import { PlayerPanel } from "./PlayerPanel";
 import { MahjongTile } from "./MahjongTile";
@@ -8,7 +8,8 @@ import { ActionBar } from "./ActionBar";
 import { Countdown } from "./Countdown";
 import { HandResultModal } from "./HandResultModal";
 import { HelpModal } from "./HelpModal";
-import { clearSession, loadTeachMode, saveTeachMode } from "../storage";
+import { VoiceMode, clearSession, loadTeachMode, loadVoiceMode, saveTeachMode, saveVoiceMode } from "../storage";
+import { announceLogLine } from "../voice";
 
 interface Props {
   view: GameStateView;
@@ -22,6 +23,7 @@ interface Props {
 
 const SEAT_WIND = ["東", "南", "西", "北"];
 const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "簡單", normal: "普通", hard: "困難" };
+const VOICE_LABELS: Record<VoiceMode, string> = { off: "不發聲", male: "男聲", female: "女聲" };
 
 function useFullscreenSupport() {
   const [isFullscreen, setIsFullscreen] = useState(!!document.fullscreenElement);
@@ -61,7 +63,9 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
   const [showLog, setShowLog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [teachMode, setTeachMode] = useState(loadTeachMode);
+  const [voiceMode, setVoiceModeState] = useState(loadVoiceMode);
   const fullscreen = useFullscreenSupport();
+  const lastAnnouncedLogLength = useRef(view.log.length);
 
   function toggleTeachMode() {
     setTeachMode((v) => {
@@ -69,6 +73,18 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
       return !v;
     });
   }
+
+  function setVoiceMode(mode: VoiceMode) {
+    saveVoiceMode(mode);
+    setVoiceModeState(mode);
+  }
+
+  useEffect(() => {
+    const newLines = view.log.slice(lastAnnouncedLogLength.current);
+    lastAnnouncedLogLength.current = view.log.length;
+    for (const line of newLines) announceLogLine(line, voiceMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.log.length]);
 
   function seatAt(offset: number) {
     return (mySeat + offset) % 4;
@@ -152,6 +168,20 @@ export function GameBoard({ view, onLeave, leaveLabel = "離開", topbarTitle }:
                     </div>
                   </div>
                 )}
+                <div className="dropdown-item dropdown-difficulty">
+                  <span>打牌音效</span>
+                  <div className="difficulty-buttons">
+                    {(Object.keys(VOICE_LABELS) as VoiceMode[]).map((m) => (
+                      <button
+                        key={m}
+                        className={`difficulty-btn ${voiceMode === m ? "difficulty-btn-active" : ""}`}
+                        onClick={() => setVoiceMode(m)}
+                      >
+                        {VOICE_LABELS[m]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <button
                   className="dropdown-item"
                   onClick={() => {
